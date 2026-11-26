@@ -4334,7 +4334,7 @@
           '<td data-l="Days in stage">' + (x.DaysInStage == null ? '-' : x.DaysInStage) + '</td>' +
           '<td data-l="Status"><span class="badge ' + (live ? 'ok' : (x.Lot_Status === 'CANCELLED' ? 'off' : '')) + '">' + esc(x.Lot_Status.charAt(0) + x.Lot_Status.slice(1).toLowerCase()) + '</span></td>' +
           (canAdj ? '<td class="acts-td"><div class="acts">' + (x.Adj_Qty && (live || x.Lot_Status === 'CANCELLED') && pageEdit('layering') ? '<button class="btn sm ghost" data-ladj="' + esc(x.Lot_ID) + '" title="Change or undo the qty adjustment">Adjust</button>' : '') +
-            (canCU && live ? '<button class="btn sm ghost" data-lcu="' + esc(x.Lot_ID) + '" title="Move this lot to another cutting unit">Cutting unit</button>' : '') + '</div></td>' : '') + '</tr>';
+            (canCU && live && x.CanMoveCut !== false ? '<button class="btn sm ghost" data-lcu="' + esc(x.Lot_ID) + '" title="Move this lot to another cutting unit">Cutting unit</button>' : '') + '</div></td>' : '') + '</tr>';
       }).join('') + '</tbody></table>';
     $('#lb').onclick = function (e) {
       var cu = e.target.getAttribute && e.target.getAttribute('data-lcu');
@@ -4345,11 +4345,12 @@
     };
   }
 
-  /* Production Admin: move a lot to another cutting unit (A -> B) at any stage */
+  /* move a lot to another cutting unit (A -> C): Production Admin at any stage, Cutting users while the lot is still fabric (before layering) */
   function cutUnitForm(x) {
     var cus = S.lotr.cutUnits || [];
     openModal('<h3>Cutting unit – lot ' + esc(x.Lot_No) + '</h3><div class="hint">Now: <b>' + esc(x.Cut_Unit || '–') + '</b> · stage ' + esc(STAGE[x.Current_Stage] || x.Current_Stage) + '. ' +
-      'Entries already made stay with the old unit; from now on cutting, ironing and stickering of this lot are done by the new unit.</div><form id="cuf">' +
+      (S.lotr.cutUnitAdmin ? 'Entries already made stay with the old unit; from now on cutting, ironing and stickering of this lot are done by the new unit.'
+        : 'Use this when the fabric is given to another cutting unit (e.g. A has no capacity, C has no work). The lot then shows in the new unit for layering, cutting, ironing and stickering. Only possible before layering starts.') + '</div><form id="cuf">' +
       '<label for="cu_u">Move to cutting unit</label><select id="cu_u" required>' + cus.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.name === x.Cut_Unit ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' +
       '<label for="cu_r">Reason</label><input id="cu_r" maxlength="200" required placeholder="e.g. A floor overloaded">' +
       '<div class="row"><button type="button" class="btn ghost" id="cu_x">Back</button><button class="btn" type="submit">Move lot</button></div></form>', function () {
@@ -4375,7 +4376,7 @@
   }
   function paintConv() {
     var r = S.conv, rows = r.rows;
-    $('#vh').innerHTML = '<div class="page-h"><div class="mhelp" style="flex:1;margin:0">Use this when part of a lot has a different fabric width. <b>Split</b> moves some pieces of a lot (not yet laid) into new lot(s); the original lot keeps its number and its balance goes down. <b>Club</b> moves pieces from two or more lots into one new lot. New lots start at layering.</div>' +
+    $('#vh').innerHTML = '<div class="page-h"><div class="mhelp" style="flex:1;margin:0">Use this when part of a lot has a different fabric width. <b>Split</b> moves some pieces of a lot (not yet laid) into new lot(s); the original lot keeps its number and its balance goes down. <b>Club</b> moves pieces from two or more lots (same category and fabric width; seasons may differ) into one new lot. Not-yet-laid pieces start at layering; lots whose layering is completed are clubbed whole and the new lot goes straight to cutting.</div>' +
       (r.canWrite ? '<button class="btn" id="vsp">Split a lot</button><button class="btn ghost" id="vcl">Club lots</button>' : '') + '</div>';
     if (r.canWrite) { $('#vsp').onclick = function () { splitForm(); }; $('#vcl').onclick = function () { clubForm(); }; }
     if (!rows.length) { $('#vb').innerHTML = '<div class="card empty">No split or club done yet.</div>'; return; }
@@ -4399,7 +4400,7 @@
   }
   function todayStr() { return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
   function splitForm() {
-    var lots = S.conv.lots || [];
+    var lots = (S.conv.lots || []).filter(function (l) { return l.qty >= 1; });
     if (!lots.length) { toast('No lot has pieces left to move.', 'bad'); return; }
     openModal('<h3>Split a lot</h3><form id="sp"><label for="sp_l">Lot to split</label><select id="sp_l"><option value="">Select…</option>' +
       lots.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.label) + '</option>'; }).join('') + '</select>' +
@@ -4442,14 +4443,15 @@
   function clubForm() {
     var lots = S.conv.lots || [];
     if (lots.length < 2) { toast('Need at least two lots with pieces left to club.', 'bad'); return; }
-    openModal('<h3>Club lots</h3><form id="cl"><label>Lots to club and pieces to take from each</label><div class="hint">Lots of different plans and units can be clubbed when they are in the same cutting group, season and category, with the same washing. The new lot gets the one fabric width you enter below. A clubbed lot is never split again.</div><input type="search" id="cl_q" class="ss-q" placeholder="Search lot no, plan, category…" autocomplete="off" aria-label="Search lots"><div class="hint ss-n" id="cl_qn"></div><div id="cl_list" style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px">' +
+    openModal('<h3>Club lots</h3><form id="cl"><label>Lots to club and pieces to take from each</label><div class="hint">Lots can be clubbed when they are in the same cutting unit, category and fabric width (seasons and plans may differ). Lots whose layering is completed and not yet cut are clubbed <b>whole</b>, with their lays, and only with other laid lots; the new lot goes straight to cutting. A clubbed lot is never split again.</div><input type="search" id="cl_q" class="ss-q" placeholder="Search lot no, plan, category…" autocomplete="off" aria-label="Search lots"><div class="hint ss-n" id="cl_qn"></div><div id="cl_list" style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px">' +
       lots.map(function (l, i) {
-        return '<div class="cl-row" style="display:flex;align-items:center;gap:8px;padding:6px 0"><label class="chk" style="flex:1;margin:0"><input type="checkbox" class="cl-c" data-i="' + i + '"> <span>' + esc(l.label) + '<span class="cellsub" style="display:block">' + esc(planName(l)) + (l.groupName ? ' · ' + esc(l.groupName) : '') + (l.washing ? ' · Washing' : '') + '</span></span></label>' +
-          '<input class="cl-q" data-i="' + i + '" type="number" min="1" max="' + l.qty + '" step="1" inputmode="numeric" value="' + l.qty + '" style="width:90px;height:38px" disabled></div>';
+        var cq = l.clubQty != null ? l.clubQty : l.qty;
+        return '<div class="cl-row" style="display:flex;align-items:center;gap:8px;padding:6px 0"><label class="chk" style="flex:1;margin:0"><input type="checkbox" class="cl-c" data-i="' + i + '"> <span>' + esc(l.clubLabel || l.label) + (l.laid ? ' <span class="badge ok">Laid</span>' : '') + '<span class="cellsub" style="display:block">' + esc(planName(l)) + (l.groupName ? ' · ' + esc(l.groupName) : '') + (l.washing ? ' · Washing' : '') + '</span></span></label>' +
+          '<input class="cl-q" data-i="' + i + '" type="number" min="1" max="' + cq + '" step="1" inputmode="numeric" value="' + cq + '" style="width:90px;height:38px" disabled' + (l.laid ? ' readonly title="A laid lot is clubbed whole"' : '') + '></div>';
       }).join('') + '</div>' +
       '<div class="hint" id="cl_sum" style="margin-top:8px">Select two or more lots.</div>' +
       '<label for="cl_n">New lot number (optional)</label><input id="cl_n" maxlength="30" autocomplete="off" placeholder="e.g. Lot-2A"><div class="hint">Leave blank to generate automatically.</div>' +
-      '<label for="cl_w">Fabric width of the new lot</label><input id="cl_w" maxlength="30" autocomplete="off" placeholder="e.g. 57 in">' +
+      '<label for="cl_w">Fabric width of the new lot</label><input id="cl_w" maxlength="30" autocomplete="off" placeholder="e.g. 57 in"><div class="hint" id="cl_wh"></div>' +
       '<label for="cl_d">Date</label><input id="cl_d" type="date" max="' + todayStr() + '" value="' + todayStr() + '">' +
       '<label for="cl_r">Remarks (optional)</label><input id="cl_r" maxlength="200" autocomplete="off">' +
       '<div class="row"><button type="button" class="btn ghost" id="cl_x">Cancel</button><button class="btn" type="submit">Club</button></div></form>',
@@ -4462,12 +4464,14 @@
           p.forEach(function (x) { t += x.qty; });
           boxes.forEach(function (b) {
             var i = Number(b.getAttribute('data-i')), l = lots[i];
-            b.disabled = !b.checked && !!first && (l.group !== first.group || l.season !== first.season || l.category !== first.category || l.washing !== first.washing);
+            var fw = p.map(function (x) { return x.lot.widthKey; }).filter(Boolean)[0] || '';
+            b.disabled = !b.checked && !!first && (l.group !== first.group || l.category !== first.category || l.washing !== first.washing || !!l.laid !== !!first.laid || (!!fw && !!l.widthKey && l.widthKey !== fw));
             qin(i).disabled = !b.checked;
           });
           $('#cl_sum').innerHTML = p.length ? p.length + ' lot(s) selected · new lot will have <b>' + fmtNum(t) + '</b> pcs' : 'Select two or more lots.';
           var ws = p.map(function (x) { return x.lot.width; }).filter(function (w, i, a) { return w && a.indexOf(w) === i; });
-          if (ws.length === 1 && !$('#cl_w').getAttribute('data-touched')) $('#cl_w').value = ws[0];
+          if (ws.length) { $('#cl_w').value = ws[0]; $('#cl_w').readOnly = true; $('#cl_wh').textContent = 'Same as the selected lots.'; }
+          else { if ($('#cl_w').readOnly) $('#cl_w').value = ''; $('#cl_w').readOnly = false; $('#cl_wh').textContent = p.length ? 'The selected lots have no width: enter it.' : ''; }
         }
         $('#cl_w').oninput = function () { this.setAttribute('data-touched', '1'); };
         /* search: narrows the list; ticked lots always stay visible */
@@ -4488,7 +4492,7 @@
           api('convSave', { type: 'CLUB', date: $('#cl_d').value, remarks: $('#cl_r').value,
             sources: p.map(function (x) { return { Lot_ID: x.lot.id, Qty: x.qty }; }),
             news: [{ Lot_No: $('#cl_n').value, Fabric_Width: $('#cl_w').value }] }).then(function (res) {
-            closeModal(); toast('Clubbed into ' + res.lots[0].Lot_No, 'ok'); return loadConv();
+            closeModal(); toast('Clubbed into ' + res.lots[0].Lot_No + (res.laid ? ' – ready for cutting' : ''), 'ok'); return loadConv();
           }).catch(fail);
         };
       });
