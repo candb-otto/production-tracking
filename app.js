@@ -4137,9 +4137,9 @@
           (w ? '<td class="acts-td"><div class="acts">' + (x.canAct ? '<button class="btn sm" data-done="' + esc(x._id) + '">Complete</button><button class="btn sm ghost" data-xl="' + esc(x._id) + '">Cancel</button>' : '') + '</div></td>' : '') + '</tr>';
       }).join('') + '</tbody></table>' : '<div class="card empty">No lay in progress.</div>';
     h += '<h3 class="sec">Completed lays</h3>' + (r.workHours ? '<div class="hint" style="margin:-4px 0 8px">Duration = ' + (r.workHours.set ? 'working time only (' + esc(r.workHours.start) + '–' + esc(r.workHours.end) + (r.workHours.breaks.length ? ', breaks ' + esc(r.workHours.breaks.map(function (b) { return b.from + '–' + b.to; }).join(', ')) : '') + ', working days)' : 'clock time – set the working hours on the Settings page to count working time only') + '.</div>' : '');
-    h += r.done.length ? '<table><thead><tr><th>Lay</th><th>Lot</th><th>Unit</th><th>Season</th><th>Sub type</th><th>Category</th><th>Table</th><th>Started</th><th>Completed</th><th>Duration</th><th>Qty</th>' + (w ? '<th></th>' : '') + '</tr></thead><tbody>' +
+    h += r.done.length ? '<table><thead><tr><th>Lay</th><th>Layer</th><th>Lot</th><th>Unit</th><th>Season</th><th>Sub type</th><th>Category</th><th>Table</th><th>Started</th><th>Completed</th><th>Duration</th><th>Qty</th>' + (w ? '<th></th>' : '') + '</tr></thead><tbody>' +
       r.done.map(function (x) {
-        return '<tr' + rid(x) + ' data-unit="' + esc(x.Unit || '') + '"><td data-l="Lay"><b>' + esc(x.Lay_ID) + '</b>' + (x.Is_Final ? ' <span class="badge ok">Last lay</span>' : '') + '</td><td data-l="Lot">' + esc(x.Lot_No) + '</td><td data-l="Unit">' + esc(planParts(x)[1] || x.Unit) + '</td><td data-l="Season">' + esc(planParts(x)[0] || '–') + '</td><td data-l="Sub type">' + esc(planParts(x)[3] || '–') + '</td><td data-l="Category">' + esc(x.Category) + '</td><td data-l="Table">' + esc(x.Table) + '</td>' +
+        return '<tr' + rid(x) + ' data-unit="' + esc(x.Unit || '') + '"><td data-l="Lay"><b>' + esc(x.Lay_ID) + '</b>' + (x.Is_Final ? ' <span class="badge ok">Last lay</span>' : '') + '</td><td data-l="Layer">' + esc(x.Layer_Name || '–') + '</td><td data-l="Lot">' + esc(x.Lot_No) + '</td><td data-l="Unit">' + esc(planParts(x)[1] || x.Unit) + '</td><td data-l="Season">' + esc(planParts(x)[0] || '–') + '</td><td data-l="Sub type">' + esc(planParts(x)[3] || '–') + '</td><td data-l="Category">' + esc(x.Category) + '</td><td data-l="Table">' + esc(x.Table) + '</td>' +
           '<td data-l="Started">' + esc(dfmt(x.Start_At)) + '</td><td data-l="Completed">' + esc(dfmt(x.End_At)) + '</td><td data-l="Duration"><b>' + esc(x.Duration || '-') + '</b>' + (x.Clock && x.Clock !== x.Duration ? '<div class="cellsub">clock ' + esc(x.Clock) + '</div>' : '') + '</td><td data-l="Qty"><b>' + fmtNum(x.Lay_Qty) + '</b></td>' +
           (w ? '<td class="acts-td"><div class="acts">' + (x.canEdit ? '<button class="btn sm ghost" data-le="' + esc(x._id) + '">Edit</button>' : '') + (x.canCancel ? '<button class="btn sm ghost" data-xl="' + esc(x._id) + '">Cancel</button>' : '') + '</div></td>' : '') + '</tr>';
       }).join('') + '</tbody></table>' : '<div class="card empty">Nothing completed yet.</div>';
@@ -4281,8 +4281,8 @@
       '<div class="hint" id="cf_s" style="margin-top:8px"></div>' +
       '<label class="chk" id="cf_fl" hidden><input type="checkbox" id="cf_f"> <span>Cutting complete (short cut) – close cutting for this lot</span></label>' +
       (S.cut.sendCol ? '<div id="cf_ub" hidden><label for="cf_u">Send to Sewing Unit</label><select id="cf_u" required>' + (lot.Dest || []).map(function (u) {
-        return '<option value="' + esc(u.id) + '"' + (u.own ? ' selected' : '') + '>' + esc(u.name) + ' · sewing WIP ' + fmtNum(u.wip) + ' pcs' + (u.own ? ' (own unit)' : '') + '</option>'; }).join('') + '</select>' +
-        '<div class="hint">' + (lot.SendFixed ? 'Sewing has already started for this lot, so it stays in ' + esc(lot.Unit) + '.' : (lot.Group ? esc(lot.Group) + ': the whole lot moves to the unit you pick. Pick the unit with the lower WIP.' : 'This unit is in no cutting group.')) + '</div></div>' : '') +
+        return '<option value="' + esc(u.id) + '"' + (u.own ? ' selected' : '') + '>' + esc(u.name) + ' · sewing WIP ' + fmtNum(u.wip) + ' pcs' + (u.own ? ' (own unit)' : (u.other ? ' (other floor)' : '')) + '</option>'; }).join('') + '</select>' +
+        '<div class="hint">' + (lot.SendFixed ? 'Sewing has already started for this lot, so it stays in ' + esc(lot.Unit) + '.' : (lot.Group ? esc(lot.Group) + ': the whole lot moves to the unit you pick – a unit of this floor, or of another floor when needed (e.g. cut in C, sewn in A1). That unit needs a plan for this season and category.' : 'This unit is in no cutting group.')) + '</div></div>' : '') +
       '<label for="cf_r">Remarks (optional)</label><input id="cf_r" maxlength="200" autocomplete="off">' +
       '<div class="row"><button type="button" class="btn ghost" id="cf_x">Back</button><button class="btn" type="submit">Save</button></div></form>', function () {
       $('#cf_x').onclick = closeModal;
@@ -4443,7 +4443,7 @@
   function clubForm() {
     var lots = S.conv.lots || [];
     if (lots.length < 2) { toast('Need at least two lots with pieces left to club.', 'bad'); return; }
-    openModal('<h3>Club lots</h3><form id="cl"><label>Lots to club and pieces to take from each</label><div class="hint">Lots can be clubbed when they are in the same cutting unit, category and fabric width (seasons and plans may differ). Lots whose layering is completed and not yet cut are clubbed <b>whole</b>, with their lays, and only with other laid lots; the new lot goes straight to cutting. A clubbed lot is never split again.</div><input type="search" id="cl_q" class="ss-q" placeholder="Search lot no, plan, category…" autocomplete="off" aria-label="Search lots"><div class="hint ss-n" id="cl_qn"></div><div id="cl_list" style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px">' +
+    openModal('<h3>Club lots</h3><form id="cl"><label>Lots to club and pieces to take from each</label><div class="hint"><b>Before layering:</b> lots of the same cutting unit, category and fabric width can be clubbed (seasons and plans may differ). <b>After layering</b> (to send lots together to one sewing unit): lots whose layering is completed and not yet cut, of the same cutting unit and category, are clubbed <b>whole</b> with their lays – width is not checked, and already clubbed lots can be clubbed again. Laid lots club only with other laid lots; the new lot goes straight to cutting.</div><input type="search" id="cl_q" class="ss-q" placeholder="Search lot no, plan, category…" autocomplete="off" aria-label="Search lots"><div class="hint ss-n" id="cl_qn"></div><div id="cl_list" style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px">' +
       lots.map(function (l, i) {
         var cq = l.clubQty != null ? l.clubQty : l.qty;
         return '<div class="cl-row" style="display:flex;align-items:center;gap:8px;padding:6px 0"><label class="chk" style="flex:1;margin:0"><input type="checkbox" class="cl-c" data-i="' + i + '"> <span>' + esc(l.clubLabel || l.label) + (l.laid ? ' <span class="badge ok">Laid</span>' : '') + '<span class="cellsub" style="display:block">' + esc(planName(l)) + (l.groupName ? ' · ' + esc(l.groupName) : '') + (l.washing ? ' · Washing' : '') + '</span></span></label>' +
@@ -4465,12 +4465,14 @@
           boxes.forEach(function (b) {
             var i = Number(b.getAttribute('data-i')), l = lots[i];
             var fw = p.map(function (x) { return x.lot.widthKey; }).filter(Boolean)[0] || '';
-            b.disabled = !b.checked && !!first && (l.group !== first.group || l.category !== first.category || l.washing !== first.washing || !!l.laid !== !!first.laid || (!!fw && !!l.widthKey && l.widthKey !== fw));
+            b.disabled = !b.checked && !!first && (l.group !== first.group || l.category !== first.category || !!l.laid !== !!first.laid ||
+              (!first.laid && (l.washing !== first.washing || (!!fw && !!l.widthKey && l.widthKey !== fw))));
             qin(i).disabled = !b.checked;
           });
           $('#cl_sum').innerHTML = p.length ? p.length + ' lot(s) selected · new lot will have <b>' + fmtNum(t) + '</b> pcs' : 'Select two or more lots.';
           var ws = p.map(function (x) { return x.lot.width; }).filter(function (w, i, a) { return w && a.indexOf(w) === i; });
-          if (ws.length) { $('#cl_w').value = ws[0]; $('#cl_w').readOnly = true; $('#cl_wh').textContent = 'Same as the selected lots.'; }
+          if (first && first.laid) { $('#cl_w').value = ws.join(' / ').slice(0, 30); $('#cl_w').readOnly = true; $('#cl_wh').textContent = 'Laid lots: widths are not checked; the new lot shows all widths.'; }
+          else if (ws.length) { $('#cl_w').value = ws[0]; $('#cl_w').readOnly = true; $('#cl_wh').textContent = 'Same as the selected lots.'; }
           else { if ($('#cl_w').readOnly) $('#cl_w').value = ''; $('#cl_w').readOnly = false; $('#cl_wh').textContent = p.length ? 'The selected lots have no width: enter it.' : ''; }
         }
         $('#cl_w').oninput = function () { this.setAttribute('data-touched', '1'); };
