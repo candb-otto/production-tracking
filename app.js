@@ -4407,6 +4407,7 @@
     if (!lots.length) { toast('No lot has pieces left to move.', 'bad'); return; }
     openModal('<h3>Split a lot</h3><form id="sp"><div class="hint">Before layering: the fabric not laid yet is split. <b>After layering is completed and before any cutting entry</b>: the laid pieces are split (the lays are divided between the new lots), so each new lot can be cut and sent to its own sewing unit.</div><label for="sp_l">Lot to split</label><select id="sp_l"><option value="">Select…</option>' +
       lots.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.label) + '</option>'; }).join('') + '</select>' +
+      '<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Lot not in the list? Check why</summary><div style="display:flex;gap:6px;margin-top:6px"><input id="sp_wq" placeholder="Lot no or lot ID" maxlength="40"><button type="button" class="btn sm" id="sp_wb">Check</button></div><div id="sp_wr" class="hint" style="margin-top:6px"></div></details>' +
       '<label>Pieces moving to new lot(s)</label><div id="sp_rows"></div><button type="button" class="btn sm ghost" id="sp_add" style="margin-top:8px">+ Add lot</button><div class="hint" id="sp_sum" style="margin-top:8px"></div>' +
       '<label for="sp_d">Date</label><input id="sp_d" type="date" max="' + todayStr() + '" value="' + todayStr() + '">' +
       '<label for="sp_r">Remarks (optional)</label><input id="sp_r" maxlength="200" autocomplete="off">' +
@@ -4440,6 +4441,16 @@
         $('#sp_rows').oninput = sum;
         $('#sp_rows').onclick = function (e) { if (e.target.classList.contains('sp-rm') && document.querySelectorAll('#sp_rows .cv-row').length > 1) { e.target.parentNode.remove(); names(); sum(); } };
         $('#sp_x').onclick = closeModal;
+        $('#sp_wb').onclick = function () {
+          var q = $('#sp_wq').value.trim(); if (!q) return;
+          $('#sp_wr').textContent = 'Checking…';
+          api('convWhy', { q: q }, true).then(function (r) {
+            $('#sp_wr').innerHTML = r.rows.map(function (x) {
+              return '<div style="margin-bottom:6px"><b>' + esc(x.Lot_No || '-') + '</b>' + (x.Lot_ID ? ' <span class="cellsub">' + esc(x.Lot_ID) + (x.Plan ? ' · ' + esc(x.Plan) : '') + (x.Lot_ID ? ' · qty ' + fmtNum(x.Qty || 0) + ', laid ' + fmtNum(x.Laid || 0) + ', balance ' + fmtNum(x.Balance || 0) : '') + '</span>' : '') +
+                '<br><span style="color:' + (x.ok ? 'var(--ok)' : 'var(--bad)') + '">' + esc(x.why) + '</span></div>';
+            }).join('');
+          }).catch(function (e) { $('#sp_wr').textContent = e.message; });
+        };
         $('#sp').onsubmit = function (ev) {
           ev.preventDefault();
           if (!src) return toast('Select the lot to split', 'bad');
