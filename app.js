@@ -4400,9 +4400,12 @@
   }
   function todayStr() { return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
   function splitForm() {
-    var lots = (S.conv.lots || []).filter(function (l) { return l.qty >= 1; });
+    var lots = (S.conv.lots || []).map(function (l) {
+      var q = l.splitQty != null ? l.splitQty : l.qty;
+      return Object.assign({}, l, { qty: q, label: l.splitLabel || l.label });
+    }).filter(function (l) { return l.qty >= 1; });
     if (!lots.length) { toast('No lot has pieces left to move.', 'bad'); return; }
-    openModal('<h3>Split a lot</h3><form id="sp"><label for="sp_l">Lot to split</label><select id="sp_l"><option value="">Select…</option>' +
+    openModal('<h3>Split a lot</h3><form id="sp"><div class="hint">Before layering: the fabric not laid yet is split. <b>After layering is completed and before any cutting entry</b>: the laid pieces are split (the lays are divided between the new lots), so each new lot can be cut and sent to its own sewing unit.</div><label for="sp_l">Lot to split</label><select id="sp_l"><option value="">Select…</option>' +
       lots.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.label) + '</option>'; }).join('') + '</select>' +
       '<label>Pieces moving to new lot(s)</label><div id="sp_rows"></div><button type="button" class="btn sm ghost" id="sp_add" style="margin-top:8px">+ Add lot</button><div class="hint" id="sp_sum" style="margin-top:8px"></div>' +
       '<label for="sp_d">Date</label><input id="sp_d" type="date" max="' + todayStr() + '" value="' + todayStr() + '">' +
@@ -4418,13 +4421,22 @@
         function names() { Array.prototype.forEach.call(document.querySelectorAll('#sp_rows .cv-row'), function (r, i) { r.querySelector('.sp-no').placeholder = src && src.suggest[i] ? src.suggest[i] : 'Lot no (auto)'; }); }
         function sum() {
           var t = 0; Array.prototype.forEach.call(document.querySelectorAll('.sp-q'), function (q) { t += Number(q.value) || 0; });
-          $('#sp_sum').innerHTML = !src ? 'Select a lot first.' : 'Moving <b>' + fmtNum(t) + '</b> of <b>' + fmtNum(src.qty) + '</b> movable pcs · <b>' + fmtNum(src.balance - t) + '</b> pcs stay in ' + esc(src.Lot_No) +
+          $('#sp_sum').innerHTML = !src ? 'Select a lot first.' : 'Moving <b>' + fmtNum(t) + '</b> of <b>' + fmtNum(src.qty) + '</b> ' + (src.laid ? 'laid' : 'movable') + ' pcs · <b>' + fmtNum(src.balance - t) + '</b> pcs stay in ' + esc(src.Lot_No) +
             (t > src.qty ? ' · <span style="color:var(--bad)">' + fmtNum(t - src.qty) + ' too many</span>' : '');
         }
         $('#sp_rows').innerHTML = row(); names(); sum();
-        $('#sp_l').onchange = function () { var v = this.value; src = lots.filter(function (l) { return l.id === v; })[0] || null; names(); sum(); };
+        $('#sp_l').onchange = function () {
+          var v = this.value; src = lots.filter(function (l) { return l.id === v; })[0] || null;
+          if (src && src.width) Array.prototype.forEach.call(document.querySelectorAll('.sp-w'), function (w) { if (!w.value) w.value = src.width; });
+          names(); sum();
+        };
         searchSelect($('#sp_l'), 'Search lot no, plan, category…');
-        $('#sp_add').onclick = function () { if (document.querySelectorAll('#sp_rows .cv-row').length >= 10) return; $('#sp_rows').insertAdjacentHTML('beforeend', row()); names(); };
+        $('#sp_add').onclick = function () {
+          if (document.querySelectorAll('#sp_rows .cv-row').length >= 10) return;
+          $('#sp_rows').insertAdjacentHTML('beforeend', row());
+          if (src && src.width) { var ws = document.querySelectorAll('.sp-w'); ws[ws.length - 1].value = src.width; }
+          names();
+        };
         $('#sp_rows').oninput = sum;
         $('#sp_rows').onclick = function (e) { if (e.target.classList.contains('sp-rm') && document.querySelectorAll('#sp_rows .cv-row').length > 1) { e.target.parentNode.remove(); names(); sum(); } };
         $('#sp_x').onclick = closeModal;
