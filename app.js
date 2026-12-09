@@ -3224,7 +3224,7 @@
   }
   /* ---- Phase 10: lot tracking & search ---- */
   function viewTracking(el) {
-    S.tk = S.tk || { q: '', stage: '', seasonId: '', unitId: '', status: 'ACTIVE' };
+    S.tk = S.tk || { q: '', stage: '', seasonId: '', unitId: '', status: '' };
     el.innerHTML = '<div class="page-h"><h2>Lot Tracking</h2></div><div id="vh"></div><div id="vb"></div>';
     $('#vh').innerHTML = '<div class="mhelp">Search a lot by lot no or plan no, or click a stage to see the lots in it. Open a lot to see its full journey – every stage with dates, days and quantities – and every entry made for it.</div>';
     searchTrack();
