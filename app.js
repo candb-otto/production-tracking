@@ -1125,13 +1125,13 @@
     $('#der_pdf').onclick = derPdf;
     $('#der_mail').onclick = function () {
       var r = S.derr; if (!r) return;
-      confirmBox('Send this report by email?', 'The ' + r.title + ' for ' + mgRange(r) + ' is sent to your email address, with a PDF copy.', 'Send email', false).then(function (ok) {
+      confirmBox('Send this report by email?', 'The ' + r.title + ' for ' + mgRange(r) + ' is sent to your email address.', 'Send email', false).then(function (ok) {
         if (ok) api('derMail', { dept: dept, from: r.from, to: r.to, unitIds: r.unitIds }).then(function (x) { toast('Report sent to ' + x.to, 'ok'); }).catch(fail);
       });
     };
     $('#der_mall').onclick = function () {
       var r = S.derr; if (!r) return;
-      confirmBox('Send to all report users?', 'Every user with Daily_Report = YES gets the Day End Report of their own department and units for ' + mgRange(r) + ', with the PDF. This can take a minute.', 'Send now', false).then(function (ok) {
+      confirmBox('Send to all report users?', 'Every user with Daily_Report = YES gets the Day End Report of their own department and units for ' + mgRange(r) + '. This can take a minute.', 'Send now', false).then(function (ok) {
         if (!ok) return;
         api('derMailAll', { from: r.from, to: r.to }).then(function (x) {
           openModal('<h3>Day End Report sent</h3><p><b>' + x.sent.length + '</b> email(s) sent' + (x.sent.length ? ': ' + esc(x.sent.join(', ')) : '') + '.</p>' +
